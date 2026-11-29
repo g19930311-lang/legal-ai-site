@@ -186,6 +186,17 @@
   .foot{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;color:var(--muted);font-size:13.5px}
   .foot .brand{color:var(--ink)}
 
+  /* GRAPH (knowledge network) */
+  .graphwrap{position:relative;border-radius:18px;overflow:hidden;border:1px solid rgba(14,26,43,.22);box-shadow:0 44px 96px -54px rgba(14,26,43,.7);background:#0b1220}
+  .graphwrap img{display:block;width:100%}
+  .graphwrap .cap{position:absolute;left:18px;bottom:16px;background:rgba(11,18,32,.74);backdrop-filter:blur(10px);border:1px solid rgba(217,180,90,.32);color:#E6ECF5;font-size:12.5px;padding:9px 15px;border-radius:999px;display:flex;gap:9px;align-items:center}
+  .graphwrap .cap .gd{width:8px;height:8px;border-radius:50%;background:var(--gold2);box-shadow:0 0 0 3px rgba(217,180,90,.2)}
+  .gstats{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:22px}
+  .gstat{background:var(--paper2);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+  .gstat b{font-family:"Noto Serif SC",serif;font-size:19px;font-weight:900;color:var(--ink)}
+  .gstat span{display:block;margin-top:4px;font-size:12.5px;color:var(--muted)}
+  @media(max-width:760px){.gstats{grid-template-columns:1fr}}
+
   /* reveal */
   .reveal{opacity:0;transform:translateY(26px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1)}
   .reveal.in{opacity:1;transform:none}
@@ -204,6 +215,7 @@
     <a href="#how">怎么做</a>
     <a href="#features">功能</a>
     <a href="#product">产品</a>
+    <a href="#graph">知识网络</a>
     <a href="#roadmap">路线</a>
   </div>
   <a class="btn btn-primary" href="#contact">预约演示 →</a>
@@ -318,6 +330,25 @@
         <div class="bar"><i></i><i></i><i></i><span class="url">KB Ingest · 本地 AI 知识库引擎</span></div>
         <img src="assets/app.png" alt="法智助手 产品界面" />
       </div>
+    </div>
+  </div>
+</section>
+
+<section id="graph" style="padding-top:0">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="eyebrow">知识网络</div>
+      <h2 class="serif">切好的卡片，长成一张可漫游的知识图谱</h2>
+      <p>每张卡片经规范编号入库后，成为 Obsidian 关系网络里的一个节点——法条、案例、规则与结论相互链接，检索时"顺着关系找答案"，而不是翻目录。</p>
+    </div>
+    <div class="graphwrap reveal d1">
+      <img src="assets/graph.png" alt="Obsidian 关系图谱" />
+      <div class="cap"><span class="gd"></span>Obsidian 关系图谱 · 入库卡片的实时知识网络</div>
+    </div>
+    <div class="gstats reveal d2">
+      <div class="gstat"><b>法条 · 案例 · 规则</b><span>多类型节点自动聚类</span></div>
+      <div class="gstat"><b>双向链接</b><span>卡片之间互相关联</span></div>
+      <div class="gstat"><b>本地沉淀</b><span>知识资产留在你自己的库</span></div>
     </div>
   </div>
 </section>
