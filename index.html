@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>法智助手 · 本地 AI 知识库引擎 — 让大模型成为你的法律知识库</title>
+<meta name="description" content="法智助手（KB Ingest）：面向法律与知识工作者的本地离线 RAG 知识库补录引擎。AI 自动切片，人工审核入库，数据全程不出本机。" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;700;900&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --ink:#0E1A2B; --ink2:#16233F; --ink3:#1F3350;
+    --paper:#F7F3EB; --paper2:#FFFDF8;
+    --gold:#B8912F; --gold2:#D9B45A; --goldsoft:#EAD9A6;
+    --teal:#0E8F86; --teal2:#12B0A4;
+    --muted:#6B7685; --muted2:#8A94A3;
+    --line:rgba(14,26,43,.12);
+    --shadow:0 24px 60px -28px rgba(14,26,43,.45);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:"Noto Sans SC",-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased; line-height:1.7;
+    overflow-x:hidden;
+  }
+  body::before{ /* paper grain */
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:1; opacity:.05;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .serif{font-family:"Noto Serif SC",Georgia,"Songti SC",serif}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 32px}
+  .eyebrow{font-size:12.5px;letter-spacing:.28em;text-transform:uppercase;color:var(--gold);font-weight:700}
+  .goldline{width:44px;height:2px;background:linear-gradient(90deg,var(--gold),transparent);margin:16px 0}
+
+  /* NAV */
+  nav{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;justify-content:space-between;
+      padding:16px 32px;background:rgba(247,243,235,.78);backdrop-filter:saturate(140%) blur(14px);
+      border-bottom:1px solid transparent;transition:.3s}
+  nav.scrolled{border-bottom-color:var(--line);box-shadow:0 8px 30px -24px rgba(14,26,43,.6)}
+  .brand{display:flex;align-items:center;gap:11px;font-weight:700;letter-spacing:.02em}
+  .brand img{width:34px;height:34px;border-radius:50%;box-shadow:0 0 0 2px var(--goldsoft),0 6px 16px -6px rgba(14,26,43,.5);object-fit:cover}
+  .brand small{display:block;font-size:10.5px;color:var(--muted);letter-spacing:.14em;font-weight:500}
+  .navlinks{display:flex;gap:26px;align-items:center;font-size:14px;color:var(--ink2)}
+  .navlinks a{opacity:.82;transition:.2s}
+  .navlinks a:hover{opacity:1;color:var(--gold)}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:11px 20px;border-radius:999px;font-weight:700;font-size:14px;transition:.22s;cursor:pointer;border:1px solid transparent}
+  .btn-primary{background:var(--ink);color:var(--paper);box-shadow:0 14px 30px -18px rgba(14,26,43,.8)}
+  .btn-primary:hover{transform:translateY(-2px);background:#0a1524}
+  .btn-ghost{border-color:rgba(14,26,43,.28);color:var(--ink)}
+  .btn-ghost:hover{border-color:var(--ink);background:rgba(14,26,43,.04)}
+  .btn-gold{background:linear-gradient(135deg,var(--gold),#8f6f1f);color:#fff;box-shadow:0 16px 34px -16px rgba(184,145,47,.7)}
+  .btn-gold:hover{transform:translateY(-2px)}
+  @media(max-width:860px){.navlinks{display:none}}
+
+  /* HERO */
+  header.hero{position:relative;padding:150px 0 90px;overflow:hidden}
+  .hero-grid{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center}
+  .hero h1{font-size:clamp(38px,5vw,64px);line-height:1.08;margin:18px 0 20px;font-weight:900;letter-spacing:-.01em}
+  .hero h1 .em{color:var(--gold);position:relative;white-space:nowrap}
+  .hero h1 .em::after{content:"";position:absolute;left:0;right:0;bottom:6px;height:10px;background:linear-gradient(90deg,var(--goldsoft),transparent);z-index:-1;opacity:.7}
+  .hero p.lead{font-size:18px;color:#33415a;max-width:560px}
+  .hero .cta{display:flex;gap:14px;margin-top:30px;flex-wrap:wrap}
+  .chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:26px}
+  .chip{font-size:12.5px;color:var(--ink2);background:var(--paper2);border:1px solid var(--line);padding:7px 13px;border-radius:999px;display:flex;align-items:center;gap:7px}
+  .chip b{color:var(--teal)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--teal);box-shadow:0 0 0 3px rgba(14,143,134,.16)}
+
+  .portrait{position:relative;display:flex;justify-content:center;align-items:center}
+  .portrait .ring{position:absolute;width:min(430px,78vw);aspect-ratio:1;border-radius:50%;
+     background:conic-gradient(from 210deg, rgba(217,180,90,.0), var(--gold2), rgba(217,180,90,0) 55%);
+     -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2px));
+     animation:spin 16s linear infinite;opacity:.9}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .portrait img{width:min(380px,70vw);aspect-ratio:1;border-radius:50%;object-fit:cover;
+     box-shadow:0 40px 80px -40px rgba(14,26,43,.55),0 0 0 10px var(--paper2),0 0 0 11px var(--line);
+     position:relative;z-index:2;animation:float 7s ease-in-out infinite}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+  .float-card{position:absolute;background:var(--paper2);border:1px solid var(--line);border-radius:14px;
+     padding:11px 15px;font-size:13px;box-shadow:var(--shadow);z-index:3;display:flex;align-items:center;gap:9px}
+  .float-card .ic{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;color:#fff;font-weight:900;font-size:13px}
+  .fc1{top:6%;right:-2%;animation:float 6.4s ease-in-out infinite}
+  .fc2{bottom:14%;left:-6%;animation:float 7.6s ease-in-out infinite}
+  .fc3{bottom:-2%;right:6%;animation:float 8.2s ease-in-out infinite}
+  @media(max-width:960px){.hero-grid{grid-template-columns:1fr}.portrait{order:-1;margin-bottom:20px}.float-card{display:none}}
+
+  /* SECTION scaffolding */
+  section{padding:96px 0;position:relative}
+  .sec-head{max-width:720px;margin-bottom:52px}
+  .sec-head h2{font-size:clamp(28px,3.4vw,42px);line-height:1.15;margin:12px 0 14px;font-weight:900;letter-spacing:-.01em}
+  .sec-head p{color:var(--muted);font-size:16.5px;margin:0}
+
+  /* METRICS */
+  .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  .metric{background:var(--paper2);padding:28px 24px;text-align:center}
+  .metric b{display:block;font-size:34px;font-weight:900;font-family:"Noto Serif SC",serif;color:var(--ink)}
+  .metric span{font-size:13px;color:var(--muted)}
+  @media(max-width:760px){.metrics{grid-template-columns:repeat(2,1fr)}}
+
+  /* PROBLEM */
+  .cards3{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+  .pcard{background:var(--paper2);border:1px solid var(--line);border-radius:18px;padding:28px;transition:.28s}
+  .pcard:hover{transform:translateY(-4px);box-shadow:var(--shadow);border-color:rgba(184,145,47,.4)}
+  .pcard .num{font-family:"Noto Serif SC",serif;font-size:13px;color:var(--gold);font-weight:700;letter-spacing:.2em}
+  .pcard h3{margin:12px 0 8px;font-size:20px;font-weight:700}
+  .pcard p{color:var(--muted);font-size:14.5px;margin:0}
+  @media(max-width:860px){.cards3{grid-template-columns:1fr}}
+
+  /* PIPELINE */
+  .pipe{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;counter-reset:step}
+  .step{position:relative;background:var(--ink);color:var(--paper);border-radius:18px;padding:26px 22px;overflow:hidden}
+  .step .idx{font-family:"Noto Serif SC",serif;font-size:44px;font-weight:900;color:rgba(217,180,90,.28);line-height:1}
+  .step h3{margin:6px 0 6px;font-size:18px}
+  .step p{margin:0;font-size:13.5px;color:#C7D0DE}
+  .step::after{content:"";position:absolute;right:-40px;bottom:-40px;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,rgba(217,180,90,.22),transparent 70%)}
+  @media(max-width:900px){.pipe{grid-template-columns:1fr 1fr}}
+  @media(max-width:560px){.pipe{grid-template-columns:1fr}}
+
+  /* FEATURES */
+  .fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+  .feat{background:var(--paper2);border:1px solid var(--line);border-radius:16px;padding:24px;transition:.26s}
+  .feat:hover{transform:translateY(-3px);box-shadow:var(--shadow);border-color:rgba(14,143,134,.35)}
+  .feat .fi{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;margin-bottom:14px;
+     background:linear-gradient(135deg,rgba(14,143,134,.12),rgba(184,145,47,.12));color:var(--teal)}
+  .feat h3{font-size:16.5px;margin:0 0 6px}
+  .feat p{font-size:13.5px;color:var(--muted);margin:0}
+  .badge{display:inline-block;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;margin-left:8px;vertical-align:middle}
+  .b-p0{background:rgba(14,143,134,.12);color:var(--teal)}
+  .b-p1{background:rgba(184,145,47,.14);color:#8f6f1f}
+  .b-p2{background:rgba(31,51,80,.1);color:var(--ink3)}
+  @media(max-width:900px){.fgrid{grid-template-columns:1fr 1fr}}
+  @media(max-width:560px){.fgrid{grid-template-columns:1fr}}
+
+  /* PRODUCT SHOWCASE */
+  .showcase{display:grid;grid-template-columns:.9fr 1.1fr;gap:52px;align-items:center}
+  .browser{border-radius:16px;overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow);background:#fff}
+  .browser .bar{display:flex;align-items:center;gap:7px;padding:11px 14px;background:#EDF0F4;border-bottom:1px solid var(--line)}
+  .browser .bar i{width:11px;height:11px;border-radius:50%;background:#cfd6de;display:inline-block}
+  .browser .bar i:nth-child(1){background:#e88b8b}.browser .bar i:nth-child(2){background:#e8c968}.browser .bar i:nth-child(3){background:#8fd0a1}
+  .browser .bar .url{margin-left:12px;font-size:12px;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:7px;padding:3px 12px}
+  .browser img{display:block;width:100%}
+  .showcase h2{font-size:clamp(26px,3vw,38px);font-weight:900;margin:12px 0 14px;line-height:1.15}
+  .showcase p{color:var(--muted);font-size:16px}
+  .ticks{list-style:none;padding:0;margin:22px 0 0;display:grid;gap:12px}
+  .ticks li{display:flex;gap:11px;align-items:flex-start;font-size:15px}
+  .ticks .t{flex:none;width:22px;height:22px;border-radius:50%;background:rgba(14,143,134,.14);color:var(--teal);display:grid;place-items:center;font-weight:900;font-size:12px;margin-top:2px}
+  @media(max-width:900px){.showcase{grid-template-columns:1fr}}
+
+  /* DIFFERENTIATION */
+  .diff{background:var(--ink);color:var(--paper);border-radius:26px;padding:70px 0;position:relative;overflow:hidden}
+  .diff::before{content:"";position:absolute;top:-140px;right:-80px;width:460px;height:460px;border-radius:50%;background:radial-gradient(circle,rgba(217,180,90,.16),transparent 65%)}
+  .diff .wrap{position:relative;z-index:2}
+  .diff .eyebrow{color:var(--gold2)}
+  .diff h2{color:#fff;font-size:clamp(28px,3.4vw,42px);margin:12px 0 40px;font-weight:900}
+  .dgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:26px}
+  .dcol h3{font-size:18px;margin:0 0 10px;color:#fff;display:flex;align-items:center;gap:10px}
+  .dcol h3 .gi{width:30px;height:30px;border-radius:9px;background:rgba(217,180,90,.16);color:var(--gold2);display:grid;place-items:center;font-weight:900;font-size:14px}
+  .dcol p{color:#B9C4D4;font-size:14.5px;margin:0}
+  @media(max-width:860px){.dgrid{grid-template-columns:1fr}}
+
+  /* ROADMAP */
+  .road{display:grid;gap:0;border-left:2px solid var(--line);margin-left:10px}
+  .ritem{position:relative;padding:0 0 34px 34px}
+  .ritem:last-child{padding-bottom:0}
+  .ritem::before{content:"";position:absolute;left:-9px;top:3px;width:16px;height:16px;border-radius:50%;background:var(--paper);border:2px solid var(--gold)}
+  .ritem.done::before{background:var(--gold)}
+  .ritem .tag{font-family:"Noto Serif SC",serif;font-weight:700;font-size:13px;letter-spacing:.12em;color:var(--gold)}
+  .ritem h3{font-size:19px;margin:5px 0 6px}
+  .ritem p{color:var(--muted);font-size:14.5px;margin:0}
+  .ritem .st{font-size:11.5px;font-weight:700;padding:2px 9px;border-radius:999px;margin-left:8px}
+  .st-done{background:rgba(14,143,134,.14);color:var(--teal)}
+  .st-next{background:rgba(31,51,80,.1);color:var(--ink3)}
+
+  /* CTA */
+  .cta-band{position:relative;margin:0 auto;max-width:1200px;border-radius:26px;overflow:hidden;
+     background:linear-gradient(120deg,var(--ink),var(--ink3));color:#fff;padding:64px 56px;display:flex;justify-content:space-between;align-items:center;gap:40px;flex-wrap:wrap}
+  .cta-band::after{content:"";position:absolute;right:-60px;bottom:-120px;width:360px;height:360px;border-radius:50%;background:radial-gradient(circle,rgba(217,180,90,.25),transparent 65%)}
+  .cta-band h2{font-size:clamp(26px,3vw,38px);margin:0 0 10px;font-weight:900;position:relative;z-index:2}
+  .cta-band p{margin:0;color:#C7D0DE;position:relative;z-index:2;max-width:520px}
+  .cta-band .cta{display:flex;gap:14px;position:relative;z-index:2;flex-wrap:wrap}
+
+  footer{padding:56px 0 40px;border-top:1px solid var(--line);margin-top:90px}
+  .foot{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;color:var(--muted);font-size:13.5px}
+  .foot .brand{color:var(--ink)}
+
+  /* reveal */
+  .reveal{opacity:0;transform:translateY(26px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1)}
+  .reveal.in{opacity:1;transform:none}
+  .d1{transition-delay:.08s}.d2{transition-delay:.16s}.d3{transition-delay:.24s}.d4{transition-delay:.32s}
+</style>
+</head>
+<body>
+
+<nav id="nav">
+  <a class="brand" href="#top">
+    <img src="assets/lawyer.png" alt="法智助手" />
+    <span>法智助手<small>LOCAL LEGAL AI</small></span>
+  </a>
+  <div class="navlinks">
+    <a href="#why">为什么</a>
+    <a href="#how">怎么做</a>
+    <a href="#features">功能</a>
+    <a href="#product">产品</a>
+    <a href="#roadmap">路线</a>
+  </div>
+  <a class="btn btn-primary" href="#contact">预约演示 →</a>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap hero-grid">
+    <div class="reveal in">
+      <div class="eyebrow">本地离线 · 法律知识引擎</div>
+      <h1 class="serif">让本地大模型，<br/>成为你的<span class="em">法律知识库</span>引擎</h1>
+      <p class="lead">法智助手（KB Ingest）把长文档、判例、合同与法规，<b>自动切成结构化卡片</b>，先进入<b>人工审核队列</b>，由你逐张确认后才写入知识库。AI 干粗活，你拍板——<b>数据全程不出本机</b>。</p>
+      <div class="cta">
+        <a class="btn btn-gold" href="#product">▶ 观看产品演示</a>
+        <a class="btn btn-ghost" href="#how">了解工作流</a>
+      </div>
+      <div class="chips">
+        <span class="chip"><span class="dot"></span>对接 <b>本地 Ollama</b></span>
+        <span class="chip">🧠 <b>人类在环</b>审核</span>
+        <span class="chip">📓 深度适配 <b>Obsidian</b></span>
+        <span class="chip">🔒 <b>0</b> 云端依赖</span>
+      </div>
+    </div>
+    <div class="portrait reveal in d2">
+      <div class="ring"></div>
+      <img src="assets/lawyer.png" alt="法智助手 · 形象" />
+      <div class="float-card fc1"><span class="ic" style="background:var(--teal)">✓</span>人工审核 · 拒绝黑盒入库</div>
+      <div class="float-card fc2"><span class="ic" style="background:var(--gold)">◉</span>纯本地推理 · 材料不出机</div>
+      <div class="float-card fc3"><span class="ic" style="background:var(--ink)">⌘</span>一键切片 · 规范落库</div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="metrics reveal">
+    <div class="metric"><b>4+</b><span>文档格式 · 含图片 OCR</span></div>
+    <div class="metric"><b>100%</b><span>本地离线可用</span></div>
+    <div class="metric"><b>5</b><span>核心能力模块</span></div>
+    <div class="metric"><b>0</b><span>默认云端依赖</span></div>
+  </div>
+</div>
+
+<section id="why">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="eyebrow">为什么做</div>
+      <h2 class="serif">知识库补录，正卡在"人力"与"信任"之间</h2>
+      <p>法律与研究工作者的资料越来越多，但把长文变成可检索的卡片，仍靠手工；而"一键全自动入库"的黑盒工具，又不敢用。</p>
+    </div>
+    <div class="cards3">
+      <div class="pcard reveal d1"><div class="num">痛点 01</div><h3>手工补库，耗时易错</h3><p>长合同、判例、法规逐条摘录归类，一个人一天也整理不完，编号与出处极易出错。</p></div>
+      <div class="pcard reveal d2"><div class="num">痛点 02</div><h3>黑盒入库，无法追溯</h3><p>市面工具"上传即入库"，切片质量不可控、来源不可核对，错误内容直接污染知识库。</p></div>
+      <div class="pcard reveal d3"><div class="num">痛点 03</div><h3>数据外流，合规风险</h3><p>把案卷与合同上传到第三方云，隐私与执业合规风险极高，很多机构明文禁止。</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="how" style="padding-top:0">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="eyebrow">怎么做</div>
+      <h2 class="serif">四步工作流：AI 切片，人工把关，规范入库</h2>
+      <p>带"人工审核队列"的切片流程，是它与市面黑盒工具的根本区别。</p>
+    </div>
+    <div class="pipe">
+      <div class="step reveal d1"><div class="idx">01</div><h3>导入</h3><p>粘贴正文 / 拖拽文件 / 抓取网页 / 载入待审核队列，支持 TXT·MD·DOCX·PDF·图片 OCR。</p></div>
+      <div class="step reveal d2"><div class="idx">02</div><h3>AI 切片</h3><p>本地 Ollama 大模型按知识库规范自动分块、生成结构化候选卡，边生成边显示进度。</p></div>
+      <div class="step reveal d3"><div class="idx">03</div><h3>人工审核</h3><p>逐张预览、就地编辑、合并/拆分/删除；全库去重预检，确认无误才放行。</p></div>
+      <div class="step reveal d4"><div class="idx">04</div><h3>规范入库</h3><p>自动编号、命名、落目录、写入前备份；结果进入待审核区，再人工复核入库。</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="features" style="background:linear-gradient(180deg,transparent,rgba(22,35,63,.04),transparent)">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="eyebrow">核心功能</div>
+      <h2 class="serif">为"可信补库"而生的完整工具箱</h2>
+      <p>从导入到入库，每一个环节都为可控、可追溯、可离线而设计。</p>
+    </div>
+    <div class="fgrid">
+      <div class="feat reveal d1"><div class="fi">✂️</div><h3>智能切片预览 <span class="badge b-p0">P0</span></h3><p>生成后先入内嵌预览面板，逐张核对，不写入知识库。</p></div>
+      <div class="feat reveal d2"><div class="fi">📝</div><h3>就地编辑与增删合并 <span class="badge b-p1">P1</span></h3><p>在预览里直接改写、合并、按光标拆分、新增空卡，勾选后才落库。</p></div>
+      <div class="feat reveal d3"><div class="fi">🛡️</div><h3>人工审核队列 <span class="badge b-p0">P0</span></h3><p>带编号规范与去重预检的审核区，写入前自动备份，全程留痕。</p></div>
+      <div class="feat reveal d1"><div class="fi">🖥️</div><h3>左右分栏工作台 <span class="badge b-p1">P1</span></h3><p>左材料、右预览，信息层级清晰，操作更顺手。</p></div>
+      <div class="feat reveal d2"><div class="fi">🔁</div><h3>候选批次持久化 <span class="badge b-p1">P1</span></h3><p>未处理的候选卡自动落盘，重启不丢，可一键恢复。</p></div>
+      <div class="feat reveal d3"><div class="fi">🧩</div><h3>模型一键切换 <span class="badge b-p1">P1</span></h3><p>顶栏实时显示模型连接状态，本地/云端毫秒切换。</p></div>
+      <div class="feat reveal d1"><div class="fi">🔍</div><h3>本地 OCR 扫描件 <span class="badge b-p2">P2</span></h3><p>调用 Windows 内置 OCR，图片/扫描件直接转文字，中文可用。</p></div>
+      <div class="feat reveal d2"><div class="fi">🌐</div><h3>网页链接抓取 <span class="badge b-p2">P2</span></h3><p>粘贴网址，正文自动清洗导入，快速补录在线法规与判例。</p></div>
+      <div class="feat reveal d3"><div class="fi">📤</div><h3>切片批量导出 <span class="badge b-p2">P2</span></h3><p>候选批次一键导出为 .md 备份，版本可回溯。</p></div>
+      <div class="feat reveal d1"><div class="fi">🧱</div><h3>切片规则模板 <span class="badge b-p2">P2</span></h3><p>常用切分参数存成模板，一键套用，保证同类材料风格一致。</p></div>
+      <div class="feat reveal d2"><div class="fi">🔗</div><h3>Obsidian 双向联动 <span class="badge b-p2">P2</span></h3><p>写入后一键在 Obsidian 打开；待审核草稿也能载回工具处理。</p></div>
+      <div class="feat reveal d3"><div class="fi">🎨</div><h3>法律风多主题 <span class="badge b-p0">P0</span></h3><p>浅灰蓝 + 白卡 + 藏蓝 + 金/青，专业克制，长时使用不疲劳。</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="product">
+  <div class="wrap showcase">
+    <div class="reveal d1">
+      <div class="eyebrow">产品界面</div>
+      <h2 class="serif">看得见每一步的"补库"</h2>
+      <p>不是黑盒。材料、切片、审核、入库，全在同一界面透明呈现。</p>
+      <ul class="ticks">
+        <li><span class="t">✓</span>左侧材料输入，右侧切片预览，一键生成与写入</li>
+        <li><span class="t">✓</span>顶栏实时显示大模型连接状态（本地/云端）</li>
+        <li><span class="t">✓</span>待审核队列、知识库看板、生成历史一应俱全</li>
+        <li><span class="t">✓</span>全程本地运行，关闭网络也能用</li>
+      </ul>
+    </div>
+    <div class="reveal d2">
+      <div class="browser">
+        <div class="bar"><i></i><i></i><i></i><span class="url">KB Ingest · 本地 AI 知识库引擎</span></div>
+        <img src="assets/app.png" alt="法智助手 产品界面" />
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="diff" style="padding-top:0">
+  <div class="wrap" style="padding:0">
+    <div class="diff">
+      <div class="wrap">
+        <div class="eyebrow reveal">差异化</div>
+        <h2 class="serif reveal">为什么是"可信的本地 AI"</h2>
+        <div class="dgrid">
+          <div class="dcol reveal d1"><h3><span class="gi">◎</span>纯本地离线</h3><p>对接本地 Ollama 大模型，材料不出本机；云端仅作可选增强，且强制脱敏 + 人工确认。满足律所与机构的数据合规要求。</p></div>
+          <div class="dcol reveal d2"><h3><span class="gi">✎</span>人类在环</h3><p>AI 负责体力活，人负责判断力。带审核队列的切片流程，让每一条入库内容都可核对、可编辑、可撤回。</p></div>
+          <div class="dcol reveal d3"><h3><span class="gi">▤</span>Obsidian 原生</h3><p>按你的库规范自动编号、命名、落目录，结果无缝进入知识库；支持双向联动，知识资产真正留在自己手里。</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="roadmap">
+  <div class="wrap">
+    <div class="sec-head reveal">
+      <div class="eyebrow">进展与路线</div>
+      <h2 class="serif">已经跑通，持续进化</h2>
+      <p>产品已迭代至 v2.6，覆盖从导入到入库的完整闭环。</p>
+    </div>
+    <div class="road">
+      <div class="ritem done reveal d1"><div class="tag">P0 · 已完成</div><h3>基础体验与可视化 <span class="st st-done">已上线</span></h3><p>线性图标、日志分级、状态标签、切片预览面板、品牌图标与法律风界面。</p></div>
+      <div class="ritem done reveal d2"><div class="tag">P1 · 已完成</div><h3>核心竞争力 <span class="st st-done">已上线</span></h3><p>左右分栏、队列持久化、切片增删改合并拆分、Ollama 模型快速切换。</p></div>
+      <div class="ritem done reveal d3"><div class="tag">P2 · 已完成</div><h3>进阶增值 <span class="st st-done">已上线</span></h3><p>本地 OCR、网页抓取、切片模板、Obsidian 双向联动、批量导出、实时连接状态。</p></div>
+      <div class="ritem reveal d4"><div class="tag">下一步</div><h3>走向团队与企业 <span class="st st-next">规划中</span></h3><p>多模态理解、团队协作与审计留痕、私有化部署授权、行业知识库模板。</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="contact" style="padding-top:20px">
+  <div class="wrap">
+    <div class="cta-band reveal">
+      <div>
+        <h2 class="serif">把你的资料，变成可检索的知识资产</h2>
+        <p>欢迎预约一次 20 分钟的私密演示，看看它在真实案卷与合同上的表现。</p>
+      </div>
+      <div class="cta">
+        <a class="btn btn-gold" href="mailto:g19930311@gmail.com?subject=预约法智助手演示">✉ 预约演示</a>
+        <a class="btn btn-ghost" href="#product" style="border-color:rgba(255,255,255,.4);color:#fff">回看产品</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap foot">
+    <div class="brand"><img src="assets/lawyer.png" alt="" style="width:28px;height:28px;border-radius:50%;vertical-align:-9px;margin-right:9px"/>法智助手 · 本地 AI 知识库引擎</div>
+    <div>本地离线 · 人类在环 · 隐私优先 &nbsp;·&nbsp; © <span id="yr"></span> Legal AI</div>
+  </div>
+</footer>
+
+<script>
+  // year
+  document.getElementById('yr').textContent = new Date().getFullYear();
+
+  // nav shadow
+  const nav = document.getElementById('nav');
+  addEventListener('scroll', () => nav.classList.toggle('scrolled', scrollY > 24), {passive:true});
+
+  // reveal on scroll
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+  }, {threshold:.14, rootMargin:'0px 0px -8% 0px'});
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+
+  // subtle parallax on portrait
+  const portrait = document.querySelector('.portrait img');
+  addEventListener('mousemove', (ev) => {
+    if (!portrait || innerWidth < 960) return;
+    const x = (ev.clientX / innerWidth - .5) * 10;
+    const y = (ev.clientY / innerHeight - .5) * 10;
+    portrait.style.transform = `translate(${x}px,${y}px)`;
+  }, {passive:true});
+</script>
+</body>
+</html>
